@@ -9,7 +9,7 @@ from oar.lib.hierarchy import extract_n_scattered_block_itv
 from oar.lib.globals import init_config, get_logger
 
 config = init_config()
-logger = get_logger("oar-plugs.custom_scheduling")
+logger = get_logger("oar.kamelot")
 
 
 try:
@@ -270,6 +270,7 @@ def assign_one_time_find(slots_set, job, hy, min_start_time):
     # job.start_time , job.walltime, job.mld_id
 
     slots_set.split_slots(prev_sid_left, prev_sid_right, job)
+    logger.info("enfin ça marche youhou")
     # returns value other than None value to indicate successful assign
     return prev_sid_left, prev_sid_right, job
 

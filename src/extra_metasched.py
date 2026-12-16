@@ -6,7 +6,7 @@ from oar.lib.globals import init_config, get_logger
 from oar.lib.models import Resource
 
 config = init_config()
-logger = get_logger("oar-plugins.custom_extra_metasched")
+logger = get_logger("oar.kamelot")
 
 def extra_metasched_default(
     db_session,
@@ -19,7 +19,7 @@ def extra_metasched_default(
     initial_time_sec,
     extra_metasched_config,
 ):
-    logger.info("plugin successfully called ;)")
+    logger.info("ExtraMetaSched : plugin successfully called ;)")
     pass
 
 
@@ -34,7 +34,7 @@ def extra_metasched_logger(
     initial_time_sec,
     extra_metasched_config,
 ):
-    logger.info("plugin successfully called ;)")
+    logger.info("ExtraMetaSched : plugin successfully called ;)")
 
     
 def extra_metasched_foo(
