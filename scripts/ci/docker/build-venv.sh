@@ -8,6 +8,8 @@ pip install -U pip
 pip install wheel
 pip --no-cache-dir install poetry
 
+pip --no-cache-dir install psycopg2 "oar @ git+https://github.com/oar-team/oar3@${OAR_REF}"
+
 ls -l /app
 # So poetry would build
 # rsync -r . /app

@@ -18,7 +18,8 @@ services:
       context: $ROOT_PROJECT
       dockerfile: $ROOT_PROJECT/scripts/ci/docker/Dockerfile
       args:
-        PYTHON_IMAGE: ${PYTHON_IMAGE:-python:3.7}
+        PYTHON_IMAGE: ${PYTHON_IMAGE:-python:3.10}
+        OAR_REF: ${OAR_REF:-master}
     depends_on:
       - postgres_db
     volumes:
@@ -28,4 +29,4 @@ services:
     <<: *defaults
     volumes:
       - $ROOT_PROJECT/scripts/ci/docker/postgresql/01-create-oar-ro.sh:/docker-entrypoint-initdb.d/01-create-oar-ro.sh
-    image: ${POSTGRES_IMAGE:-postgres:9.5}
+    image: ${POSTGRES_IMAGE:-postgres:13}

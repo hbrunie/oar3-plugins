@@ -10,12 +10,15 @@ on:
       DOCKERUSER:
         required: true
 
+env:
+  OAR_REF: EnergyAware
+
 jobs:
     Check-Code-Formatting:
       runs-on: ubuntu-latest
       steps:
         - name: Check out repository code
-          uses: actions/checkout@v2
+          uses: actions/checkout@v4
         - name: Install dev requirements
           run: pip install -r requirements/dev.txt
         - name: Check code formatting
@@ -25,17 +28,11 @@ jobs:
       strategy:
           matrix:
             images:
-            #  - { PYTHON_IMAGE: "python:3.6", POSTGRES_IMAGE: "postgres:11" }
-            #  - { PYTHON_IMAGE: "python:3.6", POSTGRES_IMAGE: "postgres:12" }
-              - { PYTHON_IMAGE: "python:3.7", POSTGRES_IMAGE: "postgres:11" }
-              - { PYTHON_IMAGE: "python:3.7", POSTGRES_IMAGE: "postgres:12" }
-              - { PYTHON_IMAGE: "python:3.8", POSTGRES_IMAGE: "postgres:11" }
-              - { PYTHON_IMAGE: "python:3.8", POSTGRES_IMAGE: "postgres:12" }
-              # Configuration for bullseye
-              - { PYTHON_IMAGE: "python:3.9", POSTGRES_IMAGE: "postgres:13" }
+              # Same configuration as the oar3 CI
+              - { PYTHON_IMAGE: "python:3.10", POSTGRES_IMAGE: "postgres:13" }
       steps:
         - name: Check out repository code
-          uses: actions/checkout@v2
+          uses: actions/checkout@v4
           # Connect to docker to have user-base docker rate limit instead of by ip
         - name: Connect to dockerhub
           run: echo $DOCKERTOKEN | docker login --username ${DOCKERUSER} --password-stdin
@@ -54,7 +51,7 @@ jobs:
             PYTHON_IMAGE: ${{ matrix.images.PYTHON_IMAGE }}
             POSTGRES_IMAGE: ${{ matrix.images.POSTGRES_IMAGE }}
         - name: Upload coverage
-          uses: actions/upload-artifact@v2
+          uses: actions/upload-artifact@v4
           with:
             name: coverage-report
             path: coverage.xml
@@ -64,12 +61,13 @@ jobs:
       if: success()
       steps:
         # Check out repository so codecov isn't lost
-        - uses: actions/checkout@master
+        - uses: actions/checkout@v4
         - name: Download artifacts
-          uses: actions/download-artifact@v2
+          uses: actions/download-artifact@v4
           with:
             path: artifacts
-        - uses: codecov/codecov-action@v1
+        - uses: codecov/codecov-action@v4
           with:
             files: ./artifacts/coverage-report/coverage.xml
-            fail_ci_if_error: true # optional (default = false)
+            token: ${{ secrets.CODECOV_TOKEN }} # required since v4
+            fail_ci_if_error: false

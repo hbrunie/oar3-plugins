@@ -5,7 +5,7 @@ CONTAINER_UID=$(stat -c '%u' /app)
 CONTAINER_GID=$(stat -c '%g' /app)
 
 groupadd -g $CONTAINER_GID oar || true
-useradd -u $CONTAINER_UID -r -g oar -s /bin/bash -c "OAR User" -m oar || true
+useradd -u $CONTAINER_UID -r -g $CONTAINER_GID -s /bin/bash -c "OAR User" -m oar || true
 export USER=$(getent passwd $CONTAINER_UID | cut -d: -f1)
 
 
