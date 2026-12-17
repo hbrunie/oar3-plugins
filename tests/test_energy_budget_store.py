@@ -1,7 +1,13 @@
 import fakeredis
 import pytest
 
-from src.energy_budget.store import EnergyStore, JobEnergyMeasured, LastProbe, Tranche
+from src.energy_budget.store import (
+    EnergyStore,
+    JobEnergyMeasured,
+    JobTranche,
+    LastProbe,
+    Tranche,
+)
 
 
 @pytest.fixture(scope="function")
@@ -62,29 +68,44 @@ def test_host_tranches_overlapping_a_window(store):
     assert store.host_tranches("node-2", 0, 60) == []
 
 
-# Jobs and ledger (kao)
+# Jobs and budget (kao)
 
 
 def test_save_job_energy(store):
-    store.save_job_energy(7, [Tranche(100, 120, 4000)], 4000, 120)
-    store.save_job_energy(7, [Tranche(120, 140, 4500)], 8500, 140)
+    store.save_job_energy(7, [JobTranche("node-1", 100, 120, 4000)], 4000, 120)
+    store.save_job_energy(7, [JobTranche("node-1", 120, 140, 4500)], 8500, 140)
 
     assert store.get_job_energy(7) == JobEnergyMeasured(8500, 140)
     assert store.job_tranches(7, 0, 200) == [
-        Tranche(100, 120, 4000),
-        Tranche(120, 140, 4500),
+        JobTranche("node-1", 100, 120, 4000),
+        JobTranche("node-1", 120, 140, 4500),
     ]
     assert store.get_job_energy(8) is None
 
 
-def test_save_ledger_replaces_snapshot(store):
-    store.save_ledger(
+def test_job_tranches_of_two_hosts_measured_at_the_same_dates(store):
+    """The host in the member keeps both tranches (same dates, same energy)."""
+    store.save_job_energy(
+        7,
+        [JobTranche("node-1", 100, 120, 2600), JobTranche("node-2", 100, 120, 2600)],
+        5200,
+        120,
+    )
+
+    assert store.job_tranches(7, 0, 200) == [
+        JobTranche("node-1", 100, 120, 2600),
+        JobTranche("node-2", 100, 120, 2600),
+    ]
+
+
+def test_save_budget_replaces_previous_state(store):
+    store.save_budget(
         {"jour@1797000000": {"used_j": 100, "budget_j": 1000}}, 1797000000
     )
-    store.save_ledger({"nuit@1797030000": {"used_j": 5, "budget_j": 50}}, 1797000060)
+    store.save_budget({"nuit@1797030000": {"used_j": 5, "budget_j": 50}}, 1797000060)
 
-    assert store.get_ledger() == {"nuit@1797030000": {"used_j": 5, "budget_j": 50}}
-    assert store.ledger_updated_at() == 1797000060
+    assert store.get_budget() == {"nuit@1797030000": {"used_j": 5, "budget_j": 50}}
+    assert store.budget_updated_at() == 1797000060
 
 
 # Cleanup
@@ -113,12 +134,12 @@ def test_trim_subscriber_data_uses_measure_dates(store):
 
 
 def test_trim_jobs_removes_jobs_measured_before(store):
-    store.save_job_energy(1, [Tranche(0, 1000, 5000)], 5000, 1000)
-    store.save_job_energy(2, [Tranche(2500, 3000, 2500)], 2500, 3000)
+    store.save_job_energy(1, [JobTranche("node-1", 0, 1000, 5000)], 5000, 1000)
+    store.save_job_energy(2, [JobTranche("node-1", 2500, 3000, 2500)], 2500, 3000)
 
     store.trim_jobs(2000)
 
     assert store.get_job_energy(1) is None
     assert store.job_tranches(1, 0, 1000) == []
     assert store.get_job_energy(2) == JobEnergyMeasured(2500, 3000)
-    assert store.job_tranches(2, 0, 3000) == [Tranche(2500, 3000, 2500)]
+    assert store.job_tranches(2, 0, 3000) == [JobTranche("node-1", 2500, 3000, 2500)]

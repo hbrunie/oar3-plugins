@@ -10,10 +10,11 @@ Each key has a single writer:
 - kao (energy budget plugin):
     job:<id>:measured      hash, measured energy of the job: measured_j,
                            measured_until
-    job:<id>:energy        sorted set of the measured tranches of the job
+    job:<id>:energy        sorted set of the parts of measured tranches given
+                           to the job, member "<host>:<t_begin>:<t_end>:<joules>"
     jobs                   sorted set of job ids, score = measured_until
-    ledger                 hash, snapshot of the ledger of the last cycle
-    ledger:updated_at      date of that snapshot
+    budget                 hash, state of the budget windows at the last cycle
+    budget:updated_at      date of that state
 
 A tranche is the energy measured on a host (or given to a job) in
 ]t_begin, t_end], between two measures, stored as the member
@@ -30,6 +31,7 @@ SUBSCRIBER_GROUP = "subscriber"
 Probe = namedtuple("Probe", ["entry_id", "host", "t", "joules"])
 LastProbe = namedtuple("LastProbe", ["t", "joules"])
 Tranche = namedtuple("Tranche", ["t_begin", "t_end", "joules"])
+JobTranche = namedtuple("JobTranche", ["host", "t_begin", "t_end", "joules"])
 JobEnergyMeasured = namedtuple("JobEnergyMeasured", ["measured_j", "measured_until"])
 
 
@@ -46,6 +48,16 @@ def tranche_to_member(tranche):
 def member_to_tranche(member):
     t_begin, t_end, joules = member.split(":")
     return Tranche(to_number(t_begin), to_number(t_end), to_number(joules))
+
+
+def job_tranche_to_member(job_tranche):
+    """With the host: two hosts measured at the same dates give two members."""
+    return "{}:{}".format(job_tranche.host, tranche_to_member(job_tranche))
+
+
+def member_to_job_tranche(member):
+    host, t_begin, t_end, joules = member.rsplit(":", 3)
+    return JobTranche(host, to_number(t_begin), to_number(t_end), to_number(joules))
 
 
 class EnergyStore(object):
@@ -145,15 +157,15 @@ class EnergyStore(object):
         """Measured tranches of a host that overlap ]t_from, t_to]"""
         return self.tranches(self.key("host", host, "energy"), t_from, t_to)
 
-    # Jobs and ledger: written by kao
+    # Jobs and budget: written by kao
 
     def save_job_energy(self, job_id, tranches, measured_j, measured_until):
         """Add the new measured tranches of a job and save its energy at once.
 
         Kept for the finished jobs too, until trim_jobs.
 
-        tranches:       [Tranche, ...], the parts of the host tranches given to
-                        the job since the last call
+        tranches:       [JobTranche, ...], the parts of the host tranches given
+                        to the job since the last call
         measured_j:     energy of the job measured so far
         measured_until: the energy of the job is measured up to this date (final
                         once it reaches the end of the job)
@@ -162,7 +174,7 @@ class EnergyStore(object):
         if tranches:
             pipe.zadd(
                 self.key("job", job_id, "energy"),
-                {tranche_to_member(tranche): tranche.t_end for tranche in tranches},
+                {job_tranche_to_member(part): part.t_end for part in tranches},
             )
         pipe.hset(
             self.key("job", job_id, "measured"),
@@ -181,29 +193,31 @@ class EnergyStore(object):
 
     def job_tranches(self, job_id, t_from, t_to):
         """Tranches of a job that overlap ]t_from, t_to]"""
-        return self.tranches(self.key("job", job_id, "energy"), t_from, t_to)
+        return self.tranches(
+            self.key("job", job_id, "energy"), t_from, t_to, member_to_job_tranche
+        )
 
-    def save_ledger(self, entries, now):
-        """Replace the snapshot of the ledger.
+    def save_budget(self, entries, now):
+        """Replace the state of the budget windows.
 
         entries: {"<rules set>@<window begin>": {"used_j": ..., "budget_j": ..., ...}}
         """
         pipe = self.redis.pipeline(transaction=True)
-        pipe.delete(self.key("ledger"))
+        pipe.delete(self.key("budget"))
         if entries:
             pipe.hset(
-                self.key("ledger"),
+                self.key("budget"),
                 mapping={field: json.dumps(value) for field, value in entries.items()},
             )
-        pipe.set(self.key("ledger", "updated_at"), now)
+        pipe.set(self.key("budget", "updated_at"), now)
         pipe.execute()
 
-    def get_ledger(self):
-        fields = self.redis.hgetall(self.key("ledger"))
+    def get_budget(self):
+        fields = self.redis.hgetall(self.key("budget"))
         return {field: json.loads(value) for field, value in fields.items()}
 
-    def ledger_updated_at(self):
-        value = self.redis.get(self.key("ledger", "updated_at"))
+    def budget_updated_at(self):
+        value = self.redis.get(self.key("budget", "updated_at"))
         return to_number(value) if value is not None else None
 
     # Cleanup: the subscriber cleans its keys, kao cleans the keys of the jobs
@@ -231,9 +245,9 @@ class EnergyStore(object):
 
     # Helpers
 
-    def tranches(self, key, t_from, t_to):
+    def tranches(self, key, t_from, t_to, from_member=member_to_tranche):
         members = self.redis.zrangebyscore(key, "({}".format(t_from), "+inf")
-        tranches = [member_to_tranche(member) for member in members]
+        tranches = [from_member(member) for member in members]
         return [tranche for tranche in tranches if tranche.t_begin < t_to]
 
     def trim_stream(self, key, before):
