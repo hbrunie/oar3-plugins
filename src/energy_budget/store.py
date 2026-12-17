@@ -65,13 +65,17 @@ class EnergyStore(object):
             self.key("probe", "in"), {"host": host, "t": t, "joules": joules}
         )
 
-    def read_probes(self, consumer, count=1000, block=None):
-        """New measures for the subscriber, not yet read by its group."""
+    def read_probes(self, consumer, count=1000, block=None, pending=False):
+        """New measures for the subscriber, not yet read by its group.
+
+        pending: the measures already read by this consumer but not acknowledged
+                 (the subscriber stopped before ack_probes), to read at start
+        """
         self.create_subscriber_group()
         answer = self.redis.xreadgroup(
             SUBSCRIBER_GROUP,
             consumer,
-            {self.key("probe", "in"): ">"},
+            {self.key("probe", "in"): "0" if pending else ">"},
             count=count,
             block=block,
         )

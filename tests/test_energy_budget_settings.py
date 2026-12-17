@@ -11,6 +11,7 @@ def write_oar_conf(tmp_path):
         'ENERGY_BUDGET_REDIS_PORT="6380"\n'
         'ENERGY_BUDGET_REDIS_PREFIX="sim:energy:"\n'
         'ENERGY_BUDGET_RETENTION="86400"\n'
+        'ENERGY_BUDGET_TRIM="yes"\n'
     )
     return str(oar_conf)
 
@@ -22,6 +23,7 @@ def test_energy_budget_default_settings():
     assert int(config["ENERGY_BUDGET_REDIS_PORT"]) == 6379
     assert config["ENERGY_BUDGET_REDIS_PREFIX"] == "oar:energy:"
     assert settings.retention(config) == 604800
+    assert not settings.trim_enabled(config)
 
 
 def test_energy_budget_settings_from_oar_conf(tmp_path, monkeypatch):
@@ -34,6 +36,7 @@ def test_energy_budget_settings_from_oar_conf(tmp_path, monkeypatch):
     assert int(config["ENERGY_BUDGET_REDIS_PORT"]) == 6380
     assert config["ENERGY_BUDGET_REDIS_PREFIX"] == "sim:energy:"
     assert settings.retention(config) == 86400
+    assert settings.trim_enabled(config)
 
 
 def test_energy_budget_connect(tmp_path, monkeypatch):

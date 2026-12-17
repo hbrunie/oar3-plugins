@@ -17,6 +17,7 @@ DEFAULT_CONFIG = {
     "ENERGY_BUDGET_POWER_IDLE": 150,  # in Watt, power of a free host
     "ENERGY_BUDGET_POWER_MAX": 400,  # in Watt, power of a busy host
     "ENERGY_BUDGET_POWER_FILE": "",  # JSON file: {"node-1": {"idle": 120, "max": 350}}
+    "ENERGY_BUDGET_TRIM": "no",  # "yes": remove the data older than the retention
 }
 
 HostPower = namedtuple("HostPower", ["idle", "max"])
@@ -42,6 +43,11 @@ def connect(config):
 def retention(config):
     """How long (in seconds) the energy data are kept."""
     return int(config["ENERGY_BUDGET_RETENTION"])
+
+
+def trim_enabled(config):
+    """Remove the data older than the retention ("yes"), or keep everything."""
+    return config["ENERGY_BUDGET_TRIM"] == "yes"
 
 
 def load_host_powers(config):
