@@ -13,12 +13,14 @@ packages = [
 [tool.poetry.dependencies]
 python = ">=3.10, <4"
 #oar = { git = "https://github.com/oar-team/oar3", branch = "master" }
+redis = ">=4.0"
 
 [tool.poetry.dev-dependencies]
 pytest = "^6.2.4"
 pytest-cov = "^2.12.0"
 black = "22.3.0"
 isort = "^5.8.0"
+fakeredis = ">=2.0"
 
 [build-system]
 requires = ["poetry-core"]
