@@ -91,11 +91,11 @@
     "oar-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1797436112,
-        "narHash": "sha256-cXzcLTFUHXfeHN/I39j0aGiiNmaBk1mMLxlxMD2Mdro=",
+        "lastModified": 1797490552,
+        "narHash": "sha256-8yxHdfQdJQljXS2Pc8jcVR5O8iCaDQtOZxDn+W+QCk8=",
         "owner": "oar-team",
         "repo": "oar3",
-        "rev": "223f174e847d5a220236d17c85702e0dca4632b8",
+        "rev": "c38fcdfecd073717c7cc7cd6a9cb77b0b9587754",
         "type": "github"
       },
       "original": {

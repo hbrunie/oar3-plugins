@@ -19,14 +19,10 @@
 
     flake-utils.lib.eachDefaultSystem (system:
       let
-        # kapack's packages (procset, ...) are needed by its oar-master recipe
-        pkgs = import nixpkgs {
-          inherit system;
-          overlays = [ (_: _: kapack.packages.${system}) ];
-        };
-        # kapack's oar-master recipe, built from the sources of oar-src
-        oarpkg = (pkgs.callPackage "${kapack}/pkgs/oar-master" { }).overridePythonAttrs
-          (old: { src = oar-src; });
+        pkgs = import nixpkgs { inherit system; };
+        # kapack's oar-master, built from the sources of oar-src
+        oarpkg = kapack.packages.${system}.oar-master.overridePythonAttrs
+          (_: { src = oar-src; });
         
         app = pkgs.python3Packages.buildPythonPackage {
           pname = "oar-plugins";
