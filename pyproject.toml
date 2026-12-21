@@ -35,6 +35,7 @@ default = "src.extra_metasched:extra_metasched_default"
 logger = "src.extra_metasched:extra_metasched_logger"
 # The function used in oar automatic tests
 foo = "src.extra_metasched:extra_metasched_foo"
+energy_budget = "src.extra_metasched:extra_metasched_energy_budget"
 
 [tool.poetry.plugins."oar.assign_func"]
 default = "src.custom_scheduling:assign_default"
