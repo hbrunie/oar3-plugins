@@ -2,6 +2,7 @@ from src.energy_budget.accounting import (
     JobLoad,
     Window,
     host_power,
+    job_energy,
     job_new_tranches,
     window_state,
 )
@@ -125,6 +126,17 @@ def test_window_after_now():
 
 
 # Energy of the jobs
+
+
+def test_job_energy_in_an_interval():
+    """P_max of its part of each host, only inside ]t_from, t_to]."""
+    job = JobLoad(7, 1500, 3000, {"node-1": 32, "node-2": 16}, False)
+
+    energy = job_energy(
+        job, 1000, 2000, {"node-1": 32, "node-2": 32}, powers("node-1", "node-2")
+    )
+
+    assert energy == (400 + 400 / 2) * 500
 
 
 def test_job_new_tranches_shares_a_tranche_between_jobs():

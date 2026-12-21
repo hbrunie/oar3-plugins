@@ -7,6 +7,7 @@ from procset import ProcInt, ProcSet
 import oar.kao.scheduling
 from oar.lib.hierarchy import extract_n_scattered_block_itv
 from oar.lib.globals import init_config, get_logger
+from src.energy_budget import admission
 
 config = init_config()
 logger = get_logger("oar.kamelot")
@@ -28,6 +29,12 @@ def assign_default(slots_set, job, hy, min_start_time, *assign_args, **assign_kw
     return oar.kao.scheduling.assign_resources_mld_job_split_slots(
         slots_set, job, hy, min_start_time
     )
+
+
+def assign_energy_budget(slots_set, job, hy, min_start_time, *assign_args, **assign_kwargs):
+    """Place the job only where its energy fits in the budget window
+    """
+    return admission.assign(slots_set, job, hy, min_start_time)
 
 
 def find_begin(itvs_avail, hy_res_rqts, hy, beginning, *find_args, **find_kwargs):

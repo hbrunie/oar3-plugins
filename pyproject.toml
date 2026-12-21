@@ -42,6 +42,7 @@ default = "src.custom_scheduling:assign_default"
 coorm = "src.custom_scheduling:assign_coorm"
 one_time_find_mld = "src.custom_scheduling:assign_one_time_find_mld"
 one_time_find = "src.custom_scheduling:assign_one_time_find"
+energy_budget = "src.custom_scheduling:assign_energy_budget"
 
 [tool.poetry.plugins."oar.find_func"]
 default = "src.custom_scheduling:find_default"

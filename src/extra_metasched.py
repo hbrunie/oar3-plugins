@@ -70,6 +70,6 @@ def extra_metasched_energy_budget(
     initial_time_sec,
     extra_metasched_config,
 ):
-    """Energy budget, step 1: give the measured energy to the jobs and write the
-    state of the budget windows in Redis. The scheduling is not changed here."""
+    """Energy budget: give the measured energy to the jobs and write the state of
+    the budget windows in Redis. The scheduling is not changed here."""
     energy_cycle.run(db_session, plt, job_security_time, initial_time_sec)

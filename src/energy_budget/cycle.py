@@ -1,4 +1,4 @@
-"""Energy budget in a kao cycle (step 1, accounting only).
+"""Energy budget in a kao cycle: accounting.
 
 Called by extra_metasched_energy_budget (src/extra_metasched.py): the measured
 tranches of the hosts are given to the jobs, and the state of the budget
@@ -56,10 +56,7 @@ def run(db_session, plt, job_security_time, now):
 
     config = settings.load_config()
     resource_set = plt.resource_set(db_session, config)
-    host_cores = Counter(r.network_address for r in resource_set.resources_db)
-    alive_hosts = {
-        r.network_address for r in resource_set.resources_db if r.state == "Alive"
-    }
+    host_cores, alive_hosts = read_hosts(resource_set)
     powers = settings.load_host_powers(config)
     jobs = jobs_with_resources(db_session, now - settings.retention(config))
     gantt_jobs = [
@@ -191,3 +188,11 @@ def gantt_job_load(job, resource_set, job_security_time):
     end = job.start_time + job.walltime - job_security_time
     besteffort = "besteffort" in job.types
     return JobLoad(job.id, job.start_time, end, dict(hosts), besteffort)
+
+
+def read_hosts(resource_set):
+    """Cores of each host (one resource is one core), and the Alive hosts."""
+    resources = resource_set.resources_db
+    host_cores = Counter(r.network_address for r in resources)
+    alive_hosts = {r.network_address for r in resources if r.state == "Alive"}
+    return host_cores, alive_hosts

@@ -111,6 +111,17 @@ def window_state(window, now, tranches, jobs, host_cores, powers, alive_hosts):
     }
 
 
+def job_energy(job, t_from, t_to, host_cores, powers):
+    """Estimated energy of a job on ]t_from, t_to]: P_max of its part of each host."""
+    duration = min(job.end, t_to) - max(job.begin, t_from)
+    if duration <= 0:
+        return 0
+    power = sum(
+        powers[host].max * cores / host_cores[host] for host, cores in job.hosts.items()
+    )
+    return power * duration
+
+
 def job_new_tranches(job, t_measured_until, tranches, jobs, host_cores, powers):
     """New parts of the measured tranches for a job, after t_measured_until.
 

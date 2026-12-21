@@ -1,5 +1,6 @@
 # coding: utf-8
-"""The energy budget plugin called by meta_schedule (step 1: accounting)."""
+"""The energy budget plugin called by meta_schedule: accounting and admission
+of the jobs."""
 import json
 import os
 from datetime import datetime
@@ -16,6 +17,7 @@ from oar.lib.database import ephemeral_session
 from oar.lib.job_handling import insert_job
 from oar.lib.models import (
     AssignedResource,
+    GanttJobsPrediction,
     Job,
     MoldableJobDescription,
     Queue,
@@ -132,6 +134,37 @@ def write_tranches(store, host, tranches):
     store.save_measures({host: tranches}, {})
 
 
+# Admission of the jobs: assign=energy_budget
+
+ASSIGN = ["assign=energy_budget"]
+
+
+def write_budgets(oar_conf, monday_j, week_j=500000000):
+    calendar = dict(
+        CALENDAR,
+        quotas_monday={"*,*,*,*": [-1, -1, -1, monday_j]},
+        quotas_week={"*,*,*,*": [-1, -1, -1, week_j]},
+    )
+    with open(oar_conf["QUOTAS_CONF_FILE"], "w") as quotas_file:
+        json.dump(calendar, quotas_file)
+
+
+def submit(db, hours):
+    return insert_job(
+        db, res=[(hours * 3600, [("network_address=1", "")])], types=ASSIGN
+    )
+
+
+def gantt_start(db, job_id):
+    moldable = db.query(MoldableJobDescription).filter_by(job_id=job_id).one()
+    gantt = db.query(GanttJobsPrediction).filter_by(moldable_id=moldable.id).one()
+    return gantt.start_time
+
+
+def state(db, job_id):
+    return db.query(Job).filter(Job.id == job_id).one().state
+
+
 def test_budget_of_the_current_window(db, oar_conf, store):
     """No job: both hosts are free (150 W each), 10 hours used, 14 to come."""
     meta_schedule(db, oar_conf)
@@ -224,7 +257,8 @@ def test_last_tranches_of_a_finished_job(db, oar_conf, store):
 
 
 def test_without_redis_the_scheduling_goes_on(db, oar_conf, monkeypatch):
-    """Step 1: only an error in the log, the jobs are still launched."""
+    """Accounting only (no assign type): an error in the log, the jobs are
+    still launched."""
     server = fakeredis.FakeServer()
     server.connected = False
     down = EnergyStore(fakeredis.FakeRedis(server=server, decode_responses=True))
@@ -247,3 +281,66 @@ def test_without_energy_in_the_quotas_nothing_is_written(db, oar_conf, store):
     assert store.redis.keys() == []
 
 
+
+def test_job_fitting_in_the_budget_is_launched(db, oar_conf, store):
+    write_budgets(oar_conf, 30000000)
+    job_id = submit(db, 1)  # 1.44 MJ
+
+    meta_schedule(db, oar_conf)
+
+    assert state(db, job_id) == "toLaunch"
+
+
+def test_job_not_fitting_is_placed_after_the_window(db, oar_conf, store):
+    write_budgets(oar_conf, 30000000)
+    job_id = submit(db, 3)  # 4.32 MJ
+
+    meta_schedule(db, oar_conf)
+
+    assert state(db, job_id) == "Waiting"
+    assert gantt_start(db, job_id) == MONDAY + 86400
+
+
+def test_jobs_accepted_earlier_in_the_scheduling_count(db, oar_conf, store):
+    """The first job (2.88 MJ) leaves 2.28 MJ: the second one waits Tuesday."""
+    write_budgets(oar_conf, 30000000)
+    first = submit(db, 2)
+    second = submit(db, 2)
+
+    meta_schedule(db, oar_conf)
+
+    assert state(db, first) == "toLaunch"
+    assert state(db, second) == "Waiting"
+    assert gantt_start(db, second) == MONDAY + 86400
+
+
+def test_job_refused_in_every_window_is_not_placed(db, oar_conf, store):
+    """Up to QUOTAS_WINDOW_TIME_LIMIT; checked again at the next scheduling."""
+    write_budgets(oar_conf, 30000000, week_j=1000000)
+    job_id = submit(db, 3)
+
+    meta_schedule(db, oar_conf)
+
+    assert state(db, job_id) == "Waiting"
+    assert db.query(GanttJobsPrediction).count() == 0
+
+
+def test_without_redis_no_job_is_launched(db, oar_conf, monkeypatch):
+    server = fakeredis.FakeServer()
+    server.connected = False
+    down = EnergyStore(fakeredis.FakeRedis(server=server, decode_responses=True))
+    monkeypatch.setattr(settings, "connect", lambda config: down)
+    job_id = submit(db, 1)
+
+    meta_schedule(db, oar_conf)
+
+    assert state(db, job_id) == "Waiting"
+
+
+def test_without_energy_in_the_quotas_the_job_is_placed_as_usual(db, oar_conf, store):
+    oar_conf["QUOTAS"] = "no"
+    job_id = submit(db, 1)
+
+    meta_schedule(db, oar_conf)
+
+    assert state(db, job_id) == "toLaunch"
