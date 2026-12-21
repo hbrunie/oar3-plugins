@@ -1,6 +1,5 @@
 # coding: utf-8
-"""The energy budget plugin called by meta_schedule (step 1: accounting).
-"""
+"""The energy budget plugin called by meta_schedule (step 1: accounting)."""
 import json
 import os
 from datetime import datetime
@@ -22,7 +21,7 @@ from oar.lib.models import (
     Queue,
     Resource,
 )
-from src.energy_budget import cycle, settings
+from src.energy_budget import cycle, settings, subscriber
 from src.energy_budget.store import EnergyStore, JobEnergyMeasured, JobTranche, Tranche
 
 MONDAY = int(datetime(2026, 12, 14).timestamp())  # Monday 00:00, local time
@@ -109,7 +108,7 @@ def store(monkeypatch):
     yield store
 
 
-def insert_job_on(db, host, state, start_time, walltime=3600, stop_time=0):
+def insert_job_on(db, host, state, start_time, walltime=3600, stop_time=0, types=()):
     """A job with its resources assigned on a whole host."""
     job_id = insert_job(
         db,
@@ -117,6 +116,7 @@ def insert_job_on(db, host, state, start_time, walltime=3600, stop_time=0):
         state=state,
         start_time=start_time,
         stop_time=stop_time,
+        types=list(types),
     )
     moldable = db.query(MoldableJobDescription).filter_by(job_id=job_id).one()
     db.query(Job).filter(Job.id == job_id).update(
@@ -172,6 +172,27 @@ def test_budget_of_the_next_windows_until_the_end_of_the_gantt(db, oar_conf, sto
     ]
 
 
+def test_budget_counts_a_job_being_launched(db, oar_conf, store):
+    """toLaunch, as Launching, Suspended...: the job has its resources (OAR
+    counts it as a current job in gantt_init_with_running_jobs)."""
+    insert_job_on(db, "node-1", "toLaunch", start_time=NOW)
+
+    meta_schedule(db, oar_conf)
+
+    monday = store.get_budget()["quotas_monday@{}".format(MONDAY)]
+    assert monday["committed_j"] == 2 * 150 * 14 * 3600 + (400 - 150) * 3600
+
+
+def test_running_besteffort_job_is_reclaimable(db, oar_conf, store):
+    """besteffort is a job type in OAR, whatever the queue."""
+    insert_job_on(db, "node-1", "Running", start_time=NOW - 600, types=["besteffort"])
+
+    meta_schedule(db, oar_conf)
+
+    monday = store.get_budget()["quotas_monday@{}".format(MONDAY)]
+    assert monday["reclaimable_j"] == (400 - 150) * 3000
+
+
 def test_measured_tranches_of_a_running_job(db, oar_conf, store):
     job_id = insert_job_on(db, "node-1", "Running", start_time=NOW - 1200)
     write_tranches(
@@ -224,3 +245,5 @@ def test_without_energy_in_the_quotas_nothing_is_written(db, oar_conf, store):
     meta_schedule(db, oar_conf)
 
     assert store.redis.keys() == []
+
+

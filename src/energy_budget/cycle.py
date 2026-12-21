@@ -12,7 +12,13 @@ import redis
 from oar.kao.quotas import Quotas
 from oar.lib.globals import get_logger
 from oar.lib.job_handling import get_scheduled_jobs
-from oar.lib.models import AssignedResource, Job, MoldableJobDescription, Resource
+from oar.lib.models import (
+    AssignedResource,
+    Job,
+    JobType,
+    MoldableJobDescription,
+    Resource,
+)
 from src.energy_budget import settings
 from src.energy_budget.accounting import (
     JobLoad,
@@ -24,7 +30,18 @@ from src.energy_budget.accounting import (
 logger = get_logger("oar.kamelot")
 
 ENERGY_RULE = ("*", "*", "*", "*")
-MEASURED_STATES = ("Running", "Finishing", "Terminated", "Error")
+# jobs with resources: the current jobs of gantt_init_with_running_jobs in OAR,
+# and the finished ones
+STARTED_STATES = (
+    "toLaunch",
+    "Launching",
+    "Running",
+    "Finishing",
+    "Suspended",
+    "Resuming",
+    "Terminated",
+    "Error",
+)
 
 
 def run(db_session, plt, job_security_time, now):
@@ -126,7 +143,7 @@ def save_job_new_tranches(store, job, jobs, host_cores, powers):
 
 
 def jobs_with_resources(db_session, since):
-    """Running jobs, and jobs finished since this date, with their hosts."""
+    """Started jobs, and jobs finished since this date, with their hosts."""
     # Resource.id keeps one row per resource (the same rows would be merged)
     rows = (
         db_session.query(
@@ -135,7 +152,7 @@ def jobs_with_resources(db_session, since):
             Resource.id,
             Resource.network_address,
         )
-        .filter(Job.state.in_(MEASURED_STATES))
+        .filter(Job.state.in_(STARTED_STATES))
         .filter(Job.start_time > 0)
         .filter((Job.stop_time == 0) | (Job.stop_time >= since))
         .filter(MoldableJobDescription.id == Job.assigned_moldable_job)
@@ -150,10 +167,18 @@ def jobs_with_resources(db_session, since):
         hosts[job.id][host] += 1
         jobs[job.id] = (job, walltime)
 
+    # besteffort is a job type, as in OAR
+    besteffort_ids = {
+        job_id
+        for (job_id,) in db_session.query(JobType.job_id)
+        .filter(JobType.job_id.in_(list(jobs)))
+        .filter(JobType.type == "besteffort")
+    }
+
     loads = []
     for job_id, (job, walltime) in jobs.items():
         end = job.stop_time if job.stop_time else job.start_time + walltime
-        besteffort = job.queue_name == "besteffort"
+        besteffort = job_id in besteffort_ids
         loads.append(
             JobLoad(job_id, job.start_time, end, dict(hosts[job_id]), besteffort)
         )
