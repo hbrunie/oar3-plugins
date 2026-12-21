@@ -111,13 +111,13 @@ def window_state(window, now, tranches, jobs, host_cores, powers, alive_hosts):
     }
 
 
-def job_new_tranches(job, measured_until, tranches, jobs, host_cores, powers):
-    """New parts of the measured tranches for a job, after measured_until.
+def job_new_tranches(job, t_measured_until, tranches, jobs, host_cores, powers):
+    """New parts of the measured tranches for a job, after t_measured_until.
 
-    Returns ([JobTranche, ...], new measured_until).
+    Returns ([JobTranche, ...], new t_measured_until).
     """
     if any(not tranches.get(host) for host in job.hosts):
-        return [], measured_until
+        return [], t_measured_until
     new_until = min(tranches[host][-1].t_end for host in job.hosts)
 
     parts = []
@@ -125,7 +125,7 @@ def job_new_tranches(job, measured_until, tranches, jobs, host_cores, powers):
         cores = host_cores[host]
         power = powers[host]
         for tranche in tranches[host]:
-            if not measured_until < tranche.t_end <= new_until:
+            if not t_measured_until < tranche.t_end <= new_until:
                 continue
             job_time = min(job.end, tranche.t_end) - max(job.begin, tranche.t_begin)
             model = model_energy(
@@ -141,4 +141,4 @@ def job_new_tranches(job, measured_until, tranches, jobs, host_cores, powers):
                         tranche.joules * job_model / model,
                     )
                 )
-    return parts, max(new_until, measured_until)
+    return parts, max(new_until, t_measured_until)

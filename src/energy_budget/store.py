@@ -9,10 +9,10 @@ Each key has a single writer:
     host:<host>:energy     sorted set of measured tranches, score = t_end
 - kao (energy budget plugin):
     job:<id>:measured      hash, measured energy of the job: measured_j,
-                           measured_until
+                           t_measured_until
     job:<id>:energy        sorted set of the parts of measured tranches given
                            to the job, member "<host>:<t_begin>:<t_end>:<joules>"
-    jobs                   sorted set of job ids, score = measured_until
+    jobs                   sorted set of job ids, score = t_measured_until
     budget                 hash, state of the budget windows at the last cycle
     budget:updated_at      date of that state
 
@@ -32,7 +32,7 @@ Probe = namedtuple("Probe", ["entry_id", "host", "t", "joules"])
 LastProbe = namedtuple("LastProbe", ["t", "joules"])
 Tranche = namedtuple("Tranche", ["t_begin", "t_end", "joules"])
 JobTranche = namedtuple("JobTranche", ["host", "t_begin", "t_end", "joules"])
-JobEnergyMeasured = namedtuple("JobEnergyMeasured", ["measured_j", "measured_until"])
+JobEnergyMeasured = namedtuple("JobEnergyMeasured", ["measured_j", "t_measured_until"])
 
 
 def to_number(text):
@@ -159,16 +159,16 @@ class EnergyStore(object):
 
     # Jobs and budget: written by kao
 
-    def save_job_energy(self, job_id, tranches, measured_j, measured_until):
+    def save_job_energy(self, job_id, tranches, measured_j, t_measured_until):
         """Add the new measured tranches of a job and save its energy at once.
 
         Kept for the finished jobs too, until trim_jobs.
 
-        tranches:       [JobTranche, ...], the parts of the host tranches given
-                        to the job since the last call
-        measured_j:     energy of the job measured so far
-        measured_until: the energy of the job is measured up to this date (final
-                        once it reaches the end of the job)
+        tranches:         [JobTranche, ...], the parts of the host tranches given
+                          to the job since the last call
+        measured_j:       energy of the job measured so far
+        t_measured_until: the energy of the job is measured up to this date
+                          (final once it reaches the end of the job)
         """
         pipe = self.redis.pipeline(transaction=True)
         if tranches:
@@ -178,9 +178,9 @@ class EnergyStore(object):
             )
         pipe.hset(
             self.key("job", job_id, "measured"),
-            mapping={"measured_j": measured_j, "measured_until": measured_until},
+            mapping={"measured_j": measured_j, "t_measured_until": t_measured_until},
         )
-        pipe.zadd(self.key("jobs"), {job_id: measured_until})
+        pipe.zadd(self.key("jobs"), {job_id: t_measured_until})
         pipe.execute()
 
     def get_job_energy(self, job_id):
@@ -188,7 +188,7 @@ class EnergyStore(object):
         if not fields:
             return None
         return JobEnergyMeasured(
-            to_number(fields["measured_j"]), to_number(fields["measured_until"])
+            to_number(fields["measured_j"]), to_number(fields["t_measured_until"])
         )
 
     def job_tranches(self, job_id, t_from, t_to):

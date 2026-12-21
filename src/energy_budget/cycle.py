@@ -126,18 +126,18 @@ def budget_windows(now, until):
 
 def save_job_new_tranches(store, job, jobs, host_cores, powers):
     measured = store.get_job_energy(job.job_id)
-    measured_j, measured_until = measured if measured else (0, job.begin)
-    if measured_until >= job.end:
+    measured_j, t_measured_until = measured if measured else (0, job.begin)
+    if t_measured_until >= job.end:
         return  # its energy is final
 
     tranches = {
-        host: store.host_tranches(host, measured_until, float("inf"))
+        host: store.host_tranches(host, t_measured_until, float("inf"))
         for host in job.hosts
     }
     parts, new_until = job_new_tranches(
-        job, measured_until, tranches, jobs, host_cores, powers
+        job, t_measured_until, tranches, jobs, host_cores, powers
     )
-    if new_until > measured_until:
+    if new_until > t_measured_until:
         measured_j += sum(part.joules for part in parts)
         store.save_job_energy(job.job_id, parts, measured_j, new_until)
 

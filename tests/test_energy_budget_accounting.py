@@ -156,7 +156,7 @@ def test_job_new_tranches_measured_on_all_its_hosts():
     }
     host_cores = {"node-1": 32, "node-2": 32}
 
-    parts, measured_until = job_new_tranches(
+    parts, t_measured_until = job_new_tranches(
         job, 100, tranches, [job], host_cores, powers("node-1", "node-2")
     )
 
@@ -164,11 +164,11 @@ def test_job_new_tranches_measured_on_all_its_hosts():
         JobTranche("node-1", 100, 120, 8000),
         JobTranche("node-2", 100, 120, 8000),
     ]
-    assert measured_until == 120
+    assert t_measured_until == 120
 
     # later, node-2 is measured until 140: only the new tranches
     tranches["node-2"].append(Tranche(120, 140, 8000))
-    parts, measured_until = job_new_tranches(
+    parts, t_measured_until = job_new_tranches(
         job, 120, tranches, [job], host_cores, powers("node-1", "node-2")
     )
 
@@ -176,14 +176,14 @@ def test_job_new_tranches_measured_on_all_its_hosts():
         JobTranche("node-1", 120, 140, 8000),
         JobTranche("node-2", 120, 140, 8000),
     ]
-    assert measured_until == 140
+    assert t_measured_until == 140
 
 
 def test_job_new_tranches_host_without_measure():
     job = JobLoad(7, 100, 1000, {"node-1": 32, "node-3": 32}, False)
     tranches = {"node-1": [Tranche(100, 120, 8000)]}
 
-    parts, measured_until = job_new_tranches(
+    parts, t_measured_until = job_new_tranches(
         job,
         100,
         tranches,
@@ -192,4 +192,4 @@ def test_job_new_tranches_host_without_measure():
         powers("node-1", "node-3"),
     )
 
-    assert (parts, measured_until) == ([], 100)
+    assert (parts, t_measured_until) == ([], 100)
