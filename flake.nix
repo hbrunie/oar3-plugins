@@ -50,7 +50,7 @@
                 uv
                 postgresql
                 pre-commit        # no .pre-commit-config.yaml yet (no-op)
-                kapackpkgs.oar    # OAR3 + all its python dependencies
+                oarpkg    # OAR3 + all its python dependencies
               ];
               shellHook = ''
                 # Repair .venv if it is missing, poisoned or inconsistent:
@@ -76,6 +76,7 @@
                 if [ -f .venv/bin/activate ]; then
                   source .venv/bin/activate
                 fi
+                uv pip install fakeredis
               '';
             };
         };
