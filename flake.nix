@@ -42,6 +42,7 @@
             default = pkgs.mkShell {
               packages = with pkgs; [
                 python3Packages.pytest
+                python3Packages.sphinx
                 python3Packages.fakeredis
                 app
                 pre-commit
