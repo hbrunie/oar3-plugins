@@ -33,6 +33,14 @@ You need the following dependencies:
 - python3
 - `libpq <https://www.postgresql.org/docs/15/index.html>`__ (needed for `psycopg2 <https://www.psycopg.org/docs/install.html>`__)
 
+On NixOS, or using nix to handle dependencies:
+
+
+.. code-block:: bash
+
+   nix develop . 
+   uv run pytest
+
 On debian the following command is sufficient (tested on ):
 
 .. code-block:: bash
