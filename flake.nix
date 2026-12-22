@@ -76,7 +76,7 @@
                 if [ -f .venv/bin/activate ]; then
                   source .venv/bin/activate
                 fi
-                uv pip install fakeredis
+                uv pip install fakeredis sphinx sphinx_rtd_theme -q
               '';
             };
         };

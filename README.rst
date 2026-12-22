@@ -18,8 +18,6 @@ First install UV
 .. code-block:: bash
 
    nix develop .
-   uv venv
-   source .venv/bin/activate
    just htmldoc
    just openhtmldoc
 
