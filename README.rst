@@ -4,7 +4,7 @@ oar-plugins
 
 This project contains the official oar plugins.
 It is also a good place to start if you want to create your own plugin repository.
-You are in the `energy_aware` branch. The corresponding documentation is [here](docs/user/energy_budget)
+You are in the `energy_aware` branch. The corresponding documentation is `here <docs/user/energy_budget>`_.
 
 **The documentation to install, and write oar3 plugins is available** (`here <https://oar-3.readthedocs.io/en/latest/admin/extensions.html>`__).
 
