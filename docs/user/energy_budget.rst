@@ -196,9 +196,11 @@ What is needed
 .. code:: bash
 
    cd oar3-plugins
-   nix develop # or pip intall .
+   nix develop # or pip intall -e .
 
-After any change in the plugin (for example the policy), install it again (quit
+If you install with the `pip install -e .` you don't need to reinstall. Same if you use `nix develop .` because in devShell hook the script does `uv pip install [...] -e .`.
+
+Otherwise without the pip editable option enabled, after any change in the plugin (for example the policy), install it again (quit
 and run ``nix develop`` again).
 
 2. Settings in ``oar.conf``
